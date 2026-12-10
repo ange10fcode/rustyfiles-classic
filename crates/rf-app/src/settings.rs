@@ -5,6 +5,36 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use gpui_kit::*;
+
+#[cfg(test)]
+mod classic_tests {
+    use super::{Settings, BackdropPref};
+    #[test]
+    fn classic_settings_preserve_original_appearance_and_old_files() {
+        let old = Settings::parse_lenient("theme = \"dark\"\n").unwrap();
+        assert!(!old.windows10_classic);
+        assert_eq!(old.classic_ribbon_tab, 1);
+        let mut s = Settings::default();
+        s.windows_file_explorer_theme = false;
+        s.compact_items = false;
+        s.font = Some("Consolas".into());
+        s.windows10_classic = true;
+        s.classic_ribbon_collapsed = true;
+        s.classic_hide_single_tab = true;
+        s.classic_ribbon_tab = 3;
+        let text = toml::to_string(&s).unwrap();
+        let mut restored = Settings::parse_lenient(&text).unwrap();
+        assert!(restored.windows10_classic);
+        assert!(restored.classic_ribbon_collapsed && restored.classic_hide_single_tab);
+        assert_eq!(restored.classic_ribbon_tab, 3);
+        assert_eq!(restored.backdrop_in_use(), BackdropPref::Solid);
+        restored.windows10_classic = false;
+        assert!(!restored.explorer_look());
+        assert!(!restored.compact_items);
+        assert_eq!(restored.font.as_deref(), Some("Consolas"));
+    }
+}
+
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::Lang;
@@ -1074,6 +1104,15 @@ pub struct Settings {
     pub animations: AnimPref,
     /// Extend the Windows File Explorer look to the navigation, toolbar, and file-list appearance.
     pub windows_file_explorer_theme: bool,
+    /// Optional Windows 10 presentation; the original appearance preferences remain intact.
+    #[serde(default)]
+    pub windows10_classic: bool,
+    #[serde(default)]
+    pub classic_ribbon_collapsed: bool,
+    #[serde(default = "classic_home_tab")]
+    pub classic_ribbon_tab: u8,
+    #[serde(default)]
+    pub classic_hide_single_tab: bool,
     pub menu_material: MenuMaterial,
     /// "Compact window": the tab row, the address bar and the command bar are thinner and the content card has no margin or round
     /// corners at its right and bottom; icons and text keep their size (a Discord request, 2026-11-22: room on small laptop screens).
@@ -1818,6 +1857,10 @@ impl Default for Settings {
             icon_theme_pack: String::new(),
             animations: AnimPref::System,
             windows_file_explorer_theme: false,
+            windows10_classic: false,
+            classic_ribbon_collapsed: false,
+            classic_ribbon_tab: 1,
+            classic_hide_single_tab: false,
             menu_material: MenuMaterial::default(),
             compact_window: false,
             explorer_metrics: false,
@@ -2070,6 +2113,10 @@ static SOLID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new
 static HOME_RECENT_OWN_MENU: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static WINDOWS_PLACEHOLDER_ICONS: AtomicU8 = AtomicU8::new(0);
 static SOLID_CLEARTYPE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+fn classic_home_tab() -> u8 { 1 }
+static WINDOWS10_CLASSIC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn windows10_classic() -> bool { WINDOWS10_CLASSIC.load(Ordering::Relaxed) }
+
 static EXPLORER_METRICS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static COMPACT_MENUS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static DOCK_ON_RIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -2274,6 +2321,7 @@ fn set_effective_dark(dark: bool) {
 
 /// Read without a `Settings` global, for the shared icon cache.
 pub fn icon_theme() -> IconThemePref {
+    if windows10_classic() { return IconThemePref::Windows; }
     match ICON_THEME.load(Ordering::Relaxed) {
         2 => IconThemePref::Freedesktop,
         _ => IconThemePref::Windows,
@@ -2400,7 +2448,10 @@ impl Settings {
 
     /// The material the windows really have: the chosen one, or "Solid" on a Windows without materials. The setting itself is left
     /// as it is (the same file may be read on a Windows 11 later).
+    pub fn explorer_look(&self) -> bool { self.windows10_classic || self.windows_file_explorer_theme }
+
     pub fn backdrop_in_use(&self) -> BackdropPref {
+        if self.windows10_classic { return BackdropPref::Solid; }
         if materials_available() || main_window_only(self.backdrop) { self.backdrop } else { BackdropPref::Solid }
     }
 
@@ -2554,28 +2605,29 @@ impl Settings {
         });
         rf_core::format::set_decimal_sizes(self.decimal_sizes);
         rf_core::format::set_binary_prefixes(self.binary_prefixes);
-        SOLID.store(self.backdrop == BackdropPref::Solid, Ordering::Relaxed);
+        WINDOWS10_CLASSIC.store(self.windows10_classic, Ordering::Relaxed);
+        SOLID.store(self.windows10_classic || self.backdrop == BackdropPref::Solid, Ordering::Relaxed);
         HOME_RECENT_OWN_MENU.store(self.menu.home_recent_own_menu, Ordering::Relaxed);
         WINDOWS_PLACEHOLDER_ICONS.store(self.windows_placeholder_icons.as_u8(), Ordering::Relaxed);
         SOLID_CLEARTYPE.store(self.solid_cleartype, Ordering::Relaxed);
-        EXPLORER_METRICS.store(self.windows_file_explorer_theme && self.explorer_metrics, Ordering::Relaxed);
-        COMPACT_MENUS.store(self.windows_file_explorer_theme && self.compact_menus, Ordering::Relaxed);
+        EXPLORER_METRICS.store(self.windows10_classic || (self.windows_file_explorer_theme && self.explorer_metrics), Ordering::Relaxed);
+        COMPACT_MENUS.store(self.windows10_classic || (self.windows_file_explorer_theme && self.compact_menus), Ordering::Relaxed);
         COMMAND_BAR_HEIGHT.store(self.command_bar_height, Ordering::Relaxed);
         DOCK_ON_RIGHT.store(self.dock_position == DockPosition::Right, Ordering::Relaxed);
         MAIN_ONLY.store(main_window_only(self.backdrop), Ordering::Relaxed);
         // (the Dock's performance mode: no motion in the Dock's process, whatever the app's own setting)
         let dock_still = self.dock_performance && crate::background::DOCK_PROCESS.load(Ordering::Relaxed);
-        ANIM.store(if dock_still { AnimPref::Off as u8 } else { self.animations as u8 }, Ordering::Relaxed);
-        SCROLLBAR_ALWAYS.store(self.scrollbar_always, Ordering::Relaxed);
+        ANIM.store(if dock_still || self.windows10_classic { AnimPref::Off as u8 } else { self.animations as u8 }, Ordering::Relaxed);
+        SCROLLBAR_ALWAYS.store(self.windows10_classic || self.scrollbar_always, Ordering::Relaxed);
         DOCK_HYPERTASK.store(self.dock_hypertask, Ordering::Relaxed);
         // HyperGlass: the engine redraws every glass window once when the look changes, and does nothing for the same look again
         HG_SURFACE.store(self.hg_surface.min(100), Ordering::Relaxed);
         rf_win::glass::set_look(self.hyperglass_look());
         rf_win::glass::set_freeze_when_behind(self.hg_freeze_behind);
         gpui_windows::SMOOTH_SCROLL.store(self.smooth_scroll, Ordering::Relaxed);
-        WINDOWS_FILE_EXPLORER_THEME.store(self.windows_file_explorer_theme, Ordering::Relaxed);
-        COMPACT_WINDOW.store(self.compact_window, Ordering::Relaxed);
-        COMPACT_ITEMS.store(self.compact_items, Ordering::Relaxed);
+        WINDOWS_FILE_EXPLORER_THEME.store(self.explorer_look(), Ordering::Relaxed);
+        COMPACT_WINDOW.store(self.windows10_classic || self.compact_window, Ordering::Relaxed);
+        COMPACT_ITEMS.store(self.windows10_classic || self.compact_items, Ordering::Relaxed);
         TILE_NAME_LINES.store(self.tile_name_lines.clamp(2, 4), Ordering::Relaxed);
         TILE_SIZE_LINE.store(self.tile_size_line, Ordering::Relaxed);
         crate::places::RECENT_ARRIVALS.store(self.recent_arrivals, Ordering::Relaxed);
@@ -2674,9 +2726,9 @@ pub fn apply_component_theme(cx: &mut App) {
     // the chosen font, else Windows 11's own typeface (optical sizes) when present
     let explorer_font = {
         let s = cx.global::<Settings>();
-        s.windows_file_explorer_theme && s.explorer_metrics
+        s.windows10_classic || (s.windows_file_explorer_theme && s.explorer_metrics)
     };
-    if let Some(f) = cx.global::<Settings>().font.clone() {
+    if let Some(f) = cx.global::<Settings>().font.clone().filter(|_| !windows10_classic()) {
         Theme::update(cx, |t| t.font_family = f.into());
     } else if explorer_font {
         // with Explorer's measures, its typeface too: the classic File Explorer writes in Segoe UI, not in Windows 11's Segoe UI
@@ -2710,8 +2762,9 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     let explorer_theme_before = old.windows_file_explorer_theme;
     cx.update_global::<Settings, _>(|s, _| f(s));
     let s = cx.global::<Settings>().clone();
+    let classic_changed = s.windows10_classic != old.windows10_classic;
     // (DirectLook reads both from the file: the explorer theme, and background mode for whether it shows its own tray icon)
-    let directlook_reload = s.windows_file_explorer_theme != explorer_theme_before || s.run_in_background != old.run_in_background;
+    let directlook_reload = classic_changed || s.windows_file_explorer_theme != explorer_theme_before || s.run_in_background != old.run_in_background;
     // the dialog DLL reads its per-app list from a file of its own (issue 371)
     if s.dialog_windows_apps != old.dialog_windows_apps {
         crate::picker::mirror_windows_apps(s.dialog_windows_apps.clone());
@@ -2721,7 +2774,8 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     }
     s.apply_side_effects();
     apply_component_theme(cx);
-    let icon_pack_changed = s.icon_theme != old.icon_theme || s.icon_theme_pack != old.icon_theme_pack;
+    // Classic temporarily selects shell icons; returning must repaint the user's stored icon pack.
+    let icon_pack_changed = classic_changed || s.icon_theme != old.icon_theme || s.icon_theme_pack != old.icon_theme_pack;
     let theme_changed = s.theme != old.theme;
     std::thread::spawn(move || {
         s.save();

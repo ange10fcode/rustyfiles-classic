@@ -4,6 +4,32 @@
 //! merges batches and paints. Navigating away cancels the in-flight listing.
 
 use crate::t;
+
+impl FolderView {
+    pub(crate) fn classic_fit_columns(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.fit_all_cols(window, cx);
+    }
+
+    pub(crate) fn classic_columns(&mut self, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_header_menu(pos, window, cx);
+    }
+
+    pub(crate) fn classic_transfer(&mut self, moving: bool, _window: &mut Window, cx: &mut Context<Self>) {
+        let paths = self.selection_paths();
+        if paths.is_empty() { return; }
+        let (tx, rx) = futures::channel::oneshot::channel();
+        rf_win::sta::run(move |owner| {
+            let _ = tx.send(rf_win::dialogs::pick(owner, crate::i18n::t("Choose destination folder"), rf_win::dialogs::Pick::Folder));
+        });
+        cx.spawn(async move |_, cx| {
+            if let Ok(Some(dest)) = rx.await {
+                let _ = cx.update(|cx| crate::status_center::transfer(cx,
+                    if moving { rf_win::fileops::Transfer::Move } else { rf_win::fileops::Transfer::Copy }, paths, dest));
+            }
+        }).detach();
+    }
+}
+
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -275,7 +301,7 @@ struct GridCellCtx {
 
 /// The shaded box behind every other line of the List with Settings → "Alternating row colors", as high as the tiles of the line.
 fn list_stripe(p: &Palette, row_h: Pixels) -> Div {
-    div().absolute().h(row_h - px(4.)).rounded(theme::RADIUS_SM).bg(p.stripe())
+    div().absolute().h(row_h - px(4.)).rounded(theme::corner_small()).bg(p.stripe())
 }
 
 /// For a line of the List (`striped`: it is one of the shaded lines): whether it gets the stripe and the fill of its hovered tiles.
@@ -1868,7 +1894,7 @@ impl FolderView {
                     .px_2()
                     .gap_2()
                     .items_center()
-                    .rounded(theme::RADIUS_SM)
+                    .rounded(theme::corner_small())
                     .text_size(list_text)
                     .relative()
                     .when(selected, |d| d.bg(p.selection).child(theme::selection_pill(&p)))
@@ -5320,7 +5346,7 @@ impl FolderView {
             .h(row_h - px(4.))
             .when_some(corner_check, |d, c| d.relative().child(div().absolute().top(px(5.)).left(px(5.)).child(c)))
             .when_some(compare_mark, |d, m| d.relative().child(div().absolute().top(px(5.)).right(px(5.)).child(m)))
-            .rounded(theme::RADIUS)
+            .rounded(theme::corner())
             // tiles: quiet fill + a thin accent outline (a pill would read as a crop)
             // (while it is renamed the text box's frame is the only one: two frames, one inside the other, discussion 610)
             .when(selected && !renaming_here, |d| d.bg(p.selection).border_1().border_color(p.selection_border))
@@ -7251,7 +7277,7 @@ impl FolderView {
             let w = self.col_prefs(cx).name_width;
             if w > 0 {
                 Some(f32::from(w))
-            } else if cx.global::<crate::settings::Settings>().windows_file_explorer_theme {
+            } else if cx.global::<crate::settings::Settings>().explorer_look() {
                 Some((f32::from(self.content_width) * 0.33).clamp(180., 480.))
             } else {
                 None
@@ -7512,10 +7538,10 @@ impl FolderView {
             let mut d = h_flex()
                 .id(id)
                 .h_full()
-                .when(cx.global::<crate::settings::Settings>().windows_file_explorer_theme, |d| d.pl(px(4.)).pr_2().gap_1())
-                .when(!cx.global::<crate::settings::Settings>().windows_file_explorer_theme, |d| d.px_2().gap_2())
+                .when(cx.global::<crate::settings::Settings>().explorer_look(), |d| d.pl(px(4.)).pr_2().gap_1())
+                .when(!cx.global::<crate::settings::Settings>().explorer_look(), |d| d.px_2().gap_2())
                 .items_center()
-                .rounded(theme::RADIUS_SM)
+                .rounded(theme::corner_small())
                 .cursor_pointer()
                 .hover(|s| s.bg(p.hover))
                 .text_color(if active { p.text } else { p.text_secondary })
@@ -7534,7 +7560,7 @@ impl FolderView {
             d
         };
         h_flex()
-            .h(px(if cx.global::<crate::settings::Settings>().windows_file_explorer_theme { 32. } else { 30. }))
+            .h(px(if cx.global::<crate::settings::Settings>().explorer_look() { 32. } else { 30. }))
             .pl(px(10.))
             .pr(px(10. + self.gutter()))
             .overflow_hidden()
@@ -7563,7 +7589,7 @@ impl FolderView {
             .child(
                 col("h-name", t!("Ad"), SortKey::Name, self.name_fixed(cx).map(px), false, cx)
                     .when(self.name_fixed(cx).is_none(), |d| d.min_w(px(180.)))
-                    .when(cx.global::<crate::settings::Settings>().windows_file_explorer_theme, |d| d.pl(px(38.)))
+                    .when(cx.global::<crate::settings::Settings>().explorer_look(), |d| d.pl(px(38.)))
                     .relative()
                     .child(handle(NAME_COL, cx)),
             )
@@ -7598,7 +7624,7 @@ impl FolderView {
                     cells.push((ColKey::Kind, if search { c } else { c.child(handle(2, cx)) }));
                 }
                 if vis.size {
-                    let right = !cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+                    let right = !cx.global::<crate::settings::Settings>().explorer_look();
                     cells.push((ColKey::Size, col("h-size", t!("Boyut"), SortKey::Size, Some(px(w[3])), right, cx).relative().child(handle(3, cx))));
                 }
                 let accent = p.accent;
@@ -8062,7 +8088,7 @@ impl FolderView {
                 // to press (issue 239).
                 .map(|d| if name_w.is_some() { d.self_start().max_w_full() } else { d.w_full() })
                 .px(px(4.))
-                .rounded(theme::RADIUS_SM)
+                .rounded(theme::corner_small())
                 .items_center()
                 .text_size(list_text)
                 .relative()
@@ -8078,7 +8104,7 @@ impl FolderView {
                 // the focused one of several: an outline laid over the row, not a border of it, which moved the row's content and its
                 // pill a pixel (issue 276)
                 .when(is_cursor && ((selected && self.selected.len() > 1) || (self.focus_walk && !selected)), |d| {
-                    d.child(div().absolute().inset_0().rounded(theme::RADIUS_SM).border_1().border_color(p.selection_border))
+                    d.child(div().absolute().inset_0().rounded(theme::corner_small()).border_1().border_color(p.selection_border))
                 })
                 .on_mouse_down(
                     MouseButton::Left,
@@ -8097,8 +8123,8 @@ impl FolderView {
                             Some(w) => d.w(px(w)).flex_shrink_0(),
                             None => d.flex_1().min_w(px(180.)),
                         })
-                        .when(cx.global::<crate::settings::Settings>().windows_file_explorer_theme, |d| d.pl(px(22.)).pr_2().gap_1p5())
-                        .when(!cx.global::<crate::settings::Settings>().windows_file_explorer_theme, |d| d.px_2().gap_2())
+                        .when(cx.global::<crate::settings::Settings>().explorer_look(), |d| d.pl(px(22.)).pr_2().gap_1p5())
+                        .when(!cx.global::<crate::settings::Settings>().explorer_look(), |d| d.px_2().gap_2())
                         .items_center()
                         .overflow_hidden()
                         // Settings → "Show checkboxes when selecting items"
@@ -8680,7 +8706,7 @@ impl FolderView {
         let places = self.places.read(cx);
         let pinned = places.pinned.clone();
         let drives = places.drives.clone();
-        let windows_file_explorer_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+        let windows_file_explorer_theme = cx.global::<crate::settings::Settings>().explorer_look();
         let devices = places.devices.clone();
         let network = places.network.clone();
         let (hidden, cleared) = {
@@ -8704,7 +8730,7 @@ impl FolderView {
                 .p_3()
                 .gap_2()
                 .min_w_0()
-                .rounded(theme::RADIUS)
+                .rounded(theme::corner())
                 .bg(p.tile_bg)
                 .border_1()
                 .border_color(p.border)
@@ -8882,7 +8908,7 @@ impl FolderView {
                                     .flex()
                                     .items_center()
                                     .justify_center()
-                                    .rounded(theme::RADIUS_SM)
+                                    .rounded(theme::corner_small())
                                     .hover(|s| s.bg(p.hover))
                                     .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Disk kullanımını göster")).build(w, cx))
                                     .on_click(cx.listener(move |_, _, _, cx| {
@@ -9037,7 +9063,7 @@ impl FolderView {
                     .px_2()
                     .gap_3()
                     .items_center()
-                    .rounded(theme::RADIUS_SM)
+                    .rounded(theme::corner_small())
                     .text_sm()
                     .when(selected, |d| d.bg(p.selection))
                     .hover(|s| s.bg(p.hover))
@@ -9198,7 +9224,7 @@ impl FolderView {
                                         .id("recent-clear")
                                         .px_2()
                                         .py_0p5()
-                                        .rounded(theme::RADIUS_SM)
+                                        .rounded(theme::corner_small())
                                         .text_xs()
                                         .text_color(p.text_secondary)
                                         .cursor_pointer()
@@ -9718,7 +9744,7 @@ fn static_column(
                             .px_2()
                             .gap_2()
                             .items_center()
-                            .rounded(theme::RADIUS_SM)
+                            .rounded(theme::corner_small())
                             // (with Explorer's measures the other columns write as the current one does: 12 px, the folder on the path not
                             // heavier)
                             .map(|d| if crate::settings::explorer_metrics() { d.text_size(px(12.)) } else { d.text_sm() })

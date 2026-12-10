@@ -172,6 +172,17 @@ pub fn set_cloaked(hwnd: isize, cloaked: bool) {
     }
 }
 
+/// Uses the supported DWM corner preference for Classic, leaving older Windows versions alone.
+pub fn set_classic_corners(hwnd: isize, classic: bool) {
+    if !classic { set_system_corners(hwnd); return; }
+    use windows::Win32::Graphics::Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DwmSetWindowAttribute};
+    let v = DWMWCP_DONOTROUND;
+    unsafe {
+        let _ = DwmSetWindowAttribute(HWND(hwnd as *mut _), DWMWA_WINDOW_CORNER_PREFERENCE,
+            &v as *const _ as _, std::mem::size_of_val(&v) as u32);
+    }
+}
+
 /// Gives a window the system's own corners back (`DWMWCP_DEFAULT`: what Windows rounds every window to). The Acrylic material asks
 /// for small corners on the way (right for a popup); a main window with Acrylic got them too and looked squarer than the other
 /// windows (issue 385). Ignored before Windows 11.
