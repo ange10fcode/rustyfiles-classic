@@ -235,6 +235,26 @@ impl Palette {
             // "Solid" material: Windows 11's plain window color instead of Mica
             p.window_bg = if p.dark { hex(0x202020) } else { hex(0xF3F3F3) };
         }
+        if crate::settings::windows10_classic() {
+            let bg = if p.dark { 0x202020 } else { 0xFFFFFF };
+            let bar = if p.dark { 0x2D2D2D } else { 0xF5F6F7 };
+            p.window_bg = hex(bg);
+            p.content_bg = hex(bg);
+            p.sidebar_bg = hex(bg);
+            p.titlebar_bg = hex(bg);
+            p.address_bg = hex(bg);
+            p.toolbar_bg = hex(bar);
+            p.card_bg = hex(bar);
+            p.bar_bg = hex(bar);
+            p.border = hex(if p.dark { 0x606060 } else { 0xB4B4B4 });
+            p.divider = hex(if p.dark { 0x454545 } else { 0xD9D9D9 });
+            p.hover = hex(if p.dark { 0x383838 } else { 0xE5F3FF });
+            p.selection = hex(if p.dark { 0x414141 } else { 0xCCE8FF });
+            p.selection_border = hex(if p.dark { 0x777777 } else { 0x99D1FF });
+            p.tab_active = hex(bar);
+            p.liquid = false;
+            return p;
+        }
         // the user's theme folder: its colours over these (issues 93 and 94)
         crate::themes::apply(&mut p);
         if crate::settings::theme_override() == crate::settings::ThemePref::Black {
@@ -307,6 +327,7 @@ fn apply_explorer_light(p: &mut Palette, window_active: bool, material: bool) {
 /// issue 24). There the palette paints the window itself (`settings::solid_backdrop`), and asking for "none" also switches off a
 /// blur-behind that an earlier choice may have left on the window. A see-through window (glass, an overlay) stays what it is.
 pub fn window_material(wanted: WindowBackgroundAppearance) -> WindowBackgroundAppearance {
+    if crate::settings::windows10_classic() { return WindowBackgroundAppearance::Opaque; }
     match wanted {
         WindowBackgroundAppearance::Transparent | WindowBackgroundAppearance::Opaque => wanted,
         _ if crate::settings::materials_available() => wanted,
@@ -359,6 +380,7 @@ pub fn popup_material(liquid: bool) -> WindowBackgroundAppearance {
 /// What a popup paints behind its content on a Windows that gives it no Acrylic: the plain colour Windows 11 itself uses for a
 /// flyout without transparency. `None` where the Acrylic is the surface and the popup paints nothing.
 pub fn popup_fill(p: &Palette) -> Option<Hsla> {
+    if crate::settings::windows10_classic() { return Some(p.card_bg); }
     if black_popups() {
         return Some(p.window_bg);
     }
@@ -451,6 +473,8 @@ pub fn pill_insets(above: bool, below: bool) -> (f32, f32) {
     (if above { 1. } else { 8. }, if below { 1. } else { 8. })
 }
 
+pub fn corner() -> Pixels { if crate::settings::windows10_classic() { px(0.) } else { RADIUS } }
+pub fn corner_small() -> Pixels { if crate::settings::windows10_classic() { px(0.) } else { RADIUS_SM } }
 pub const RADIUS: Pixels = px(8.);
 pub const RADIUS_SM: Pixels = px(6.);
 pub const ROW_H: Pixels = px(30.);
@@ -463,6 +487,7 @@ pub fn titlebar_h() -> Pixels {
 
 /// The address bar's row (`explorer`: the Windows File Explorer look, which keeps its own).
 pub fn address_row_h(explorer: bool) -> f32 {
+    if crate::settings::windows10_classic() { return 38.; }
     if explorer {
         60.
     } else if crate::settings::compact_window() {

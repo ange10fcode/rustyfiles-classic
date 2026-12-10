@@ -1,6 +1,8 @@
 //! Window chrome: title bar with tabs, toolbar (nav + breadcrumb/address + search),
 //! sidebar, active tab content, status bar.
 
+#[path = "classic_ui.rs"]
+mod classic_ui;
 use crate::t;
 use std::path::{Path, PathBuf};
 
@@ -46,7 +48,7 @@ impl Render for PinDrag {
         div()
             .px_3()
             .py_1p5()
-            .rounded(theme::RADIUS)
+            .rounded(theme::corner())
             .bg(p.card_bg)
             .border_1()
             .border_color(p.accent)
@@ -66,7 +68,7 @@ struct RecyclePinDrag {
 impl Render for RecyclePinDrag {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::for_window(window);
-        div().px_3().py_1p5().rounded(theme::RADIUS).bg(p.card_bg).border_1().border_color(p.accent)
+        div().px_3().py_1p5().rounded(theme::corner()).bg(p.card_bg).border_1().border_color(p.accent)
             .text_sm().text_color(p.text).shadow_md().child(t!("Geri Dönüşüm Kutusu"))
     }
 }
@@ -92,7 +94,7 @@ impl Render for TabDrag {
         div()
             .px_3()
             .py_1p5()
-            .rounded(theme::RADIUS)
+            .rounded(theme::corner())
             .bg(p.tab_active)
             .border_1()
             .border_color(p.accent)
@@ -170,7 +172,7 @@ pub struct Workspace {
     /// scope the Omnibar's globe button picks, taken up again from an active search's root.
     search_everywhere: bool,
     /// (dark, system appearance) last pushed to the window frame (see render).
-    frame_dark: Option<(bool, WindowAppearance)>,
+    frame_dark: Option<(bool, WindowAppearance, bool)>,
     /// Background material last applied to the window.
     applied_backdrop: Option<crate::settings::BackdropPref>,
     /// The backdrop setting last seen: a change of it lets Glass try again after a failure.
@@ -1415,13 +1417,13 @@ impl Workspace {
             parent_backspace: ParentBackspace::default(),
             sidebar_open: prefs.sidebar_open,
             compact: None,
-            sidebar_w: if prefs.windows_file_explorer_theme {
+            sidebar_w: if prefs.explorer_look() {
                 prefs.sidebar_width_for_explorer_look()
             } else {
                 prefs.sidebar_width
             }
             .clamp(SIDEBAR_MIN, SIDEBAR_MAX),
-            sidebar_width_explorer_mode: prefs.windows_file_explorer_theme,
+            sidebar_width_explorer_mode: prefs.explorer_look(),
             sidebar_rail: prefs.sidebar_rail,
             rail_peek: [false; 2],
             rail_peek_bg: None,
@@ -2796,7 +2798,7 @@ impl Workspace {
                         .px_2()
                         .flex()
                         .items_center()
-                        .rounded(theme::RADIUS_SM)
+                        .rounded(theme::corner_small())
                         .bg(p.hover)
                         .border_1()
                         .border_color(p.border)
@@ -3229,8 +3231,8 @@ impl Workspace {
         if history.is_empty() {
             return None;
         }
-        let mut list = v_flex().absolute().top(px(38.)).left_0().right_0().py_1().rounded(theme::RADIUS).bg(p.card_bg).border_1().border_color(p.border).shadow_lg();
-        let row = |id: ElementId| h_flex().id(id).mx_1().px_2().h(px(28.)).gap_2().items_center().rounded(theme::RADIUS_SM).text_sm().hover(|s| s.bg(p.hover)).cursor_pointer();
+        let mut list = v_flex().absolute().top(px(38.)).left_0().right_0().py_1().rounded(theme::corner()).bg(p.card_bg).border_1().border_color(p.border).shadow_lg();
+        let row = |id: ElementId| h_flex().id(id).mx_1().px_2().h(px(28.)).gap_2().items_center().rounded(theme::corner_small()).text_sm().hover(|s| s.bg(p.hover)).cursor_pointer();
         for (i, q) in history.into_iter().enumerate() {
             let query = q.clone();
             list = list.child(
@@ -3276,7 +3278,7 @@ impl Workspace {
             .left_0()
             .right_0()
             .py_1()
-            .rounded(theme::RADIUS)
+            .rounded(theme::corner())
             .bg(p.card_bg)
             .border_1()
             .border_color(p.border)
@@ -3292,7 +3294,7 @@ impl Workspace {
                     .h(px(28.))
                     .gap_2()
                     .items_center()
-                    .rounded(theme::RADIUS_SM)
+                    .rounded(theme::corner_small())
                     .text_sm()
                     .when(sel, |d| d.bg(p.selection))
                     .hover(|s| s.bg(p.hover))
@@ -3356,7 +3358,7 @@ impl Workspace {
                 .px_2()
                 .gap_1p5()
                 .items_center()
-                .rounded(theme::RADIUS_SM)
+                .rounded(theme::corner_small())
                 .bg(p.hover)
                 .border_1()
                 .border_color(p.border)
@@ -3421,7 +3423,7 @@ impl Workspace {
         let roomy = fit_names || tab_w >= 110.;
         let close_buttons = cx.global::<crate::settings::Settings>().tab_close_buttons;
         let mut tab_claimed = false;
-        let windows_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+        let windows_theme = cx.global::<crate::settings::Settings>().explorer_look();
         // Maximized: the strip above the tabs is theirs (Settings > "Tabs reach the top of the screen"), so the pointer thrown to the top
         // edge lands on a tab, as in browsers. How high that strip is: the row's height less the tab and the 2 px under it.
         let reach_top = window.is_maximized() && cx.global::<crate::settings::Settings>().tabs_reach_top;
@@ -3520,8 +3522,8 @@ impl Workspace {
                     // A closed shape that stands a little above the strip's bottom (issue 168: "since the base of the tab shape doesn't
                     // rest on anything, it looks strange"): nothing under the strip continues the tab, so a tab open at the bottom
                     // looked cut off. Over glass the selected tab is the engine's lens, whose shape is drawn standing on the strip.
-                    .when(self.tab_lens, |d| d.rounded_t(theme::RADIUS))
-                    .when(!self.tab_lens, |d| d.rounded(theme::RADIUS).mb(px(2.)))
+                    .when(self.tab_lens, |d| d.rounded_t(theme::corner()))
+                    .when(!self.tab_lens, |d| d.rounded(theme::corner()).mb(px(2.)))
                     .text_sm()
                     // while the tab moves (tabs open or close beside it, the window is resized) the scene paints the fill itself: the
                     // engine's lens would trail the tab (see glass::LensPhase)
@@ -3530,7 +3532,7 @@ impl Workspace {
                         d.relative().child(crate::glass::lens_probe_shaped(
                             crate::glass::SLOT_TAB,
                             key,
-                            crate::glass::LensShape::Tab { radius: f32::from(theme::RADIUS) },
+                            crate::glass::LensShape::Tab { radius: f32::from(theme::corner()) },
                         ))
                     })
                     .when(!active, |d| d.text_color(p.text_secondary).hover(|s| s.bg(p.hover)))
@@ -3589,7 +3591,7 @@ impl Workspace {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .rounded(theme::RADIUS_SM)
+                                .rounded(theme::corner_small())
                                 .text_color(if active { p.text_secondary } else { p.text_tertiary })
                                 .when(!active, |d| d.invisible())
                                 .when(!roomy, |d| d.hidden())
@@ -3619,7 +3621,7 @@ impl Workspace {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded(theme::RADIUS_SM)
+                            .rounded(theme::corner_small())
                             // like Files: every tab shows its close button while there is room
                             .when(!roomy && !active, |d| d.invisible())
                             .group_hover("tab", |s| s.visible())
@@ -3755,7 +3757,7 @@ impl Workspace {
             .flex()
             .items_center()
             .justify_center()
-            .when(!plus_lens, |d| d.rounded(theme::RADIUS_SM))
+            .when(!plus_lens, |d| d.rounded(theme::corner_small()))
             .when(plus_lens, |d| {
                 d.relative().rounded_full().child(crate::glass::lens_probe_shaped(
                     crate::glass::SLOT_NEW_TAB,
@@ -3826,7 +3828,7 @@ impl Workspace {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .rounded(theme::RADIUS_SM)
+                                .rounded(theme::corner_small())
                                 .text_color(p.text_secondary)
                                 .hover(|s| s.bg(p.hover))
                                 .when(!popups_open, |d| d.tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Sekme eylemleri")).build(w, cx)))
@@ -3836,7 +3838,8 @@ impl Workspace {
                         ),
                     )
                     .children(session_label)
-                    .child(tabs)
+                    .when(!(crate::settings::windows10_classic() && self.tabs.len() == 1 &&
+                        cx.global::<crate::settings::Settings>().classic_hide_single_tab), |d| d.child(tabs))
                     .child(new_tab),
             )
     }
@@ -4289,7 +4292,7 @@ impl Workspace {
         };
         // Explorer's access keys, as the file list's menu has them (issue 1456: R for Properties did nothing on a drive)
         crate::ctx_menu::own_access_keys(&mut items);
-        let menu = if cx.global::<crate::settings::Settings>().windows_file_explorer_theme {
+        let menu = if cx.global::<crate::settings::Settings>().explorer_look() {
             crate::fluent_menu::show_context_original_icons(Menu { quick, items }, at, window, cx)
         } else {
             crate::fluent_menu::show(Menu { quick, items }, at, window, cx)
@@ -4587,7 +4590,7 @@ impl Workspace {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(theme::RADIUS_SM)
+            .rounded(theme::corner_small())
             .text_color(if enabled { p.text } else { p.text_tertiary })
             .when(enabled, |d| {
                 d.hover(|s| s.bg(p.hover))
@@ -4600,9 +4603,12 @@ impl Workspace {
 
     /// Navigation row: back / forward / up / refresh, the Omnibar (one box for path, search and
     /// commands, like Files) and the Status Center button.
-    fn render_toolbar(&mut self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn render_toolbar(&mut self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        if crate::settings::windows10_classic() {
+            return self.render_classic_address(p, cx);
+        }
         let popups_open = self.popups_open(cx);
-        let explorer_look = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+        let explorer_look = cx.global::<crate::settings::Settings>().explorer_look();
         let tab = self.active_tab().read(cx);
         let can_back = tab.history.can_back();
         let can_fwd = tab.history.can_forward();
@@ -4635,7 +4641,7 @@ impl Workspace {
                 .pl_2()
                 .gap_1()
                 .items_center()
-                .rounded(theme::RADIUS_SM)
+                .rounded(theme::corner_small())
                 .bg(p.selection)
                 .text_xs()
                 .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Aramayı düzenle")).build(w, cx))
@@ -4649,7 +4655,7 @@ impl Workspace {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded(theme::RADIUS_SM)
+                        .rounded(theme::corner_small())
                         .hover(|s| s.bg(p.hover))
                         .child(Icon::new(L::X).size(px(11.)))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -4669,7 +4675,7 @@ impl Workspace {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(theme::RADIUS_SM)
+                .rounded(theme::corner_small())
                 .text_color(if on { p.accent } else { p.text_secondary })
                 .when(on, |d| d.bg(p.selection))
                 .hover(|s| s.bg(p.hover))
@@ -4701,7 +4707,7 @@ impl Workspace {
             .pr_1()
             .gap_1()
             .items_center()
-            .when(explorer_look, |d| d.rounded(theme::RADIUS))
+            .when(explorer_look, |d| d.rounded(theme::corner()))
             .when(!explorer_look, |d| d.rounded_full())
             .bg(p.content_bg)
             .border_1()
@@ -4794,6 +4800,7 @@ impl Workspace {
                         .child(self.nav_button("settings", L::Settings, true, p, cx, |this, w, cx| this.navigate(Location::Settings, w, cx))),
                 )
             })
+            .into_any_element()
     }
 
     fn enter_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -4858,7 +4865,7 @@ impl Workspace {
         let writable_sel = has_sel;
         let renamable_sel = has_sel && !in_shell;
         let preview_open = self.preview_open && !self.preview_no_room;
-        let windows_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+        let windows_theme = cx.global::<crate::settings::Settings>().explorer_look();
         let command_width = if windows_theme && self.viewport_w >= 1200. { px(46.) } else { px(36.) };
         let sort_label = (windows_theme && self.viewport_w >= 1200.).then(|| crate::i18n::tx("Sırala", "Sort"));
         let view_label = (windows_theme && self.viewport_w >= 1200.).then(|| crate::i18n::tx("Görünüm", "View"));
@@ -4900,7 +4907,7 @@ impl Workspace {
                 .flex_shrink_0()
                 .flex()
                 .items_center()
-                .rounded(theme::RADIUS_SM)
+                .rounded(theme::corner_small())
                 .text_color(if enabled { p.text } else { p.text_tertiary })
                 .tooltip(move |w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(crate::i18n::t_tip(tip)).build(w, cx), cx))
                 .when(enabled, |d| {
@@ -4934,7 +4941,7 @@ impl Workspace {
                 .gap_1()
                 .flex_shrink_0()
                 .items_center()
-                .rounded(theme::RADIUS_SM)
+                .rounded(theme::corner_small())
                 .text_sm()
                 .text_color(if enabled { p.text } else { p.text_tertiary })
                 .when(!popups_open, |d| d.tooltip(move |w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(crate::i18n::t(tip)).build(w, cx), cx)))
@@ -5165,7 +5172,7 @@ impl Workspace {
                                 .flex()
                                 .items_center()
                                 .gap_1p5()
-                                .rounded(theme::RADIUS_SM)
+                                .rounded(theme::corner_small())
                                 .text_sm()
                                 .tab_index(0)
                                 .cursor_pointer()
@@ -5192,7 +5199,7 @@ impl Workspace {
                         .relative()
                         .role(Role::Button).aria_label(menu_name)
                         .h(px(theme::command_button_px())).px_2().gap_1().flex_shrink_0().items_center()
-                        .rounded(theme::RADIUS_SM).tab_index(0).cursor_pointer()
+                        .rounded(theme::corner_small()).tab_index(0).cursor_pointer()
                         .hover(|s| s.bg(p.hover)).active(|s| s.bg(p.pressed))
                         .when(!popups_open, |d| d.tooltip(move |w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(menu_name).build(w, cx), cx)))
                         .child(Icon::new(L::Layers).size(px(16.)))
@@ -5218,7 +5225,7 @@ impl Workspace {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded(theme::RADIUS_SM)
+                        .rounded(theme::corner_small())
                         .hover(|s| s.bg(p.hover))
                         .tooltip(move |w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(format!("{tip}  (Ctrl+Shift+G)")).build(w, cx), cx))
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -5245,7 +5252,7 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(theme::RADIUS_SM)
+                    .rounded(theme::corner_small())
                     .tooltip(|w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(t!("Filtrele")).build(w, cx), cx))
                     .when(filter_on, |d| d.bg(p.selection).text_color(p.accent))
                     .when(!filter_on, |d| d.hover(|s| s.bg(p.hover)))
@@ -5269,7 +5276,7 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .rounded(theme::RADIUS_SM)
+                    .rounded(theme::corner_small())
                     .tooltip(|w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(t!("Önizleme bölmesi  (Alt+P)")).build(w, cx), cx))
                     .when(preview_open, |d| d.bg(p.selection).text_color(p.accent))
                     .when(!preview_open, |d| d.hover(|s| s.bg(p.hover)))
@@ -5292,7 +5299,7 @@ impl Workspace {
     /// command's answer, its search box and its settings. The page keeps no header of its own while this is up, so the bin's list starts
     /// where a folder's does and the page stops jumping when a tab goes between the two.
     fn render_bin_commandbar(&mut self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let windows_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+        let windows_theme = cx.global::<crate::settings::Settings>().explorer_look();
         // (Settings > Appearance > Toolbar buttons: the pictures' size)
         let icon_px = px(crate::toolbar_layout::icon_px(cx.global::<crate::settings::Settings>().toolbar_icon_size));
         let windows_icons = windows_theme || cx.global::<crate::settings::Settings>().toolbar_windows_icons;
@@ -5323,7 +5330,7 @@ impl Workspace {
                 .flex_shrink_0()
                 .flex()
                 .items_center()
-                .rounded(theme::RADIUS_SM)
+                .rounded(theme::corner_small())
                 .text_color(if enabled { p.text } else { p.text_tertiary })
                 .tooltip(move |w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(crate::i18n::t_tip(tip)).build(w, cx), cx))
                 .when(enabled, |d| d.hover(|s| s.bg(p.hover)).active(|s| s.bg(p.pressed)))
@@ -5390,7 +5397,7 @@ impl Workspace {
                     .px_2()
                     .gap_1()
                     .items_center()
-                    .rounded(theme::RADIUS_SM)
+                    .rounded(theme::corner_small())
                     .bg(p.hover)
                     .child(Icon::new(L::Search).size(px(14.)).text_color(p.text_secondary))
                     .child(crate::text_menu::input(&search).appearance(false).cleanable(true)),
@@ -5452,7 +5459,7 @@ impl Workspace {
             hidden = Some(loc);
         }
         let n = crumbs.len();
-        let windows_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+        let windows_theme = cx.global::<crate::settings::Settings>().explorer_look();
         let home_icon = div()
             .id("crumb-home")
             .role(Role::Button)
@@ -5462,7 +5469,7 @@ impl Workspace {
             .flex()
             .items_center()
             .px_1()
-            .rounded(theme::RADIUS_SM)
+            .rounded(theme::corner_small())
             .hover(|s| s.bg(p.hover))
             .child(if windows_theme {
                 crate::icons::windows_home_icon(px(14.))
@@ -5481,7 +5488,7 @@ impl Workspace {
                 .flex()
                 .items_center()
                 .px_0p5()
-                .rounded(theme::RADIUS_SM)
+                .rounded(theme::corner_small())
                 .hover(|s| s.bg(p.hover))
                 .child(Icon::new(L::ChevronRight).size(px(12.)).text_color(p.text_tertiary))
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -5504,7 +5511,7 @@ impl Workspace {
                             .flex()
                             .items_center()
                             .px_1p5()
-                            .rounded(theme::RADIUS_SM)
+                            .rounded(theme::corner_small())
                             .text_color(p.text_secondary)
                             .hover(|s| s.bg(p.hover).text_color(p.text))
                             .child("…")
@@ -5527,7 +5534,7 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .px_1p5()
-                    .rounded(theme::RADIUS_SM)
+                    .rounded(theme::corner_small())
                     .whitespace_nowrap()
                     .when(last, |d| d.font_weight(FontWeight::MEDIUM))
                     .when(!last, |d| d.text_color(p.text_secondary))
@@ -5706,7 +5713,7 @@ impl Workspace {
             let b = s.as_bytes();
             (b.len() <= 3 && b.len() >= 2 && b[1] == b':' && b[0].is_ascii_alphabetic()).then(|| (b[0] as char).to_ascii_uppercase())
         });
-        let windows_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+        let windows_theme = cx.global::<crate::settings::Settings>().explorer_look();
         let (compact, medium, extra_compact, text_percent) = {
             let s = cx.global::<crate::settings::Settings>();
             (s.sidebar_compact || s.sidebar_extra_compact, s.sidebar_medium && !s.sidebar_compact && !s.sidebar_extra_compact, s.sidebar_extra_compact, s.sidebar_text_percent)
@@ -5801,7 +5808,7 @@ impl Workspace {
             .gap(if windows_theme { px(4.) } else { px(8.) })
             .items_center()
             .when(rail, |d| d.justify_center())
-            .rounded(if self.sidebar_lens { crate::glass::row_radius(32.) } else { theme::RADIUS_SM })
+            .rounded(if self.sidebar_lens { crate::glass::row_radius(32.) } else { theme::corner_small() })
             .map(|d| if metrics { d.text_size(px(12.)) } else { d.text_sm() })
             // the sidebar's own text size (Settings > Appearance), as a share of the usual: 12 px with Explorer's measures, otherwise
             // `text_sm`'s 14 px on 20 px lines
@@ -5872,7 +5879,7 @@ impl Workspace {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded(theme::RADIUS_SM)
+                        .rounded(theme::corner_small())
                         .hover(|s| s.bg(p.hover))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             cx.stop_propagation();
@@ -5901,7 +5908,7 @@ impl Workspace {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded(theme::RADIUS_SM)
+                        .rounded(theme::corner_small())
                         .hover(move |s| s.bg(eject_hover))
                         .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(crate::i18n::t("Güvenle çıkar")).build(w, cx))
                         .on_click(cx.listener(move |this, _, window, cx| {
@@ -6054,7 +6061,7 @@ impl Workspace {
         // (the pins and drives are read off the UI thread and are there a moment after the window: see the tags below)
         let places_loaded = places.loaded;
         let rail = self.sidebar_rail;
-        let explorer_look = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+        let explorer_look = cx.global::<crate::settings::Settings>().explorer_look();
         // the compact sidebar (Settings > Appearance) also closes up the room under a section's divider and above its heading: the
         // heading's small grey text reads as farther off than it is, so the line keeps no room of its own under it
         let (compact, medium, extra_compact) = {
@@ -6183,7 +6190,7 @@ impl Workspace {
             div()
                 .id("sb-pin-header")
                 .flex_shrink_0()
-                .rounded(theme::RADIUS_SM)
+                .rounded(theme::corner_small())
                 .child(pin_header)
                 // with pins, a line over the first one says where the folders go; with none, the heading itself lights up
                 .drag_over::<ExternalPaths>(move |s, _, _, _| if none_pinned { s.bg(drop_bg) } else { s })
@@ -6279,7 +6286,7 @@ impl Workspace {
                     .px_2()
                     .gap_2()
                     .items_center()
-                    .rounded(theme::RADIUS_SM)
+                    .rounded(theme::corner_small())
                     .border_1()
                     .border_dashed()
                     .border_color(p.divider)
@@ -6728,7 +6735,7 @@ impl Workspace {
         if rail {
             return heading.into_any_element();
         }
-        let explorer_look = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+        let explorer_look = cx.global::<crate::settings::Settings>().explorer_look();
         let group: SharedString = format!("sb-fold-{key}").into();
         let hover_text = p.text_secondary;
         div()
@@ -6790,7 +6797,7 @@ impl Workspace {
                     .px_2()
                     .gap_1()
                     .items_center()
-                    .rounded(theme::RADIUS_SM)
+                    .rounded(theme::corner_small())
                     .hover(|s| s.bg(p.hover).text_color(p.text))
                     .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Klasörü düzenleyicide aç")).build(w, cx))
                     .child(Icon::new(L::Code).size(px(12.)))
@@ -6820,7 +6827,7 @@ impl Workspace {
                             div()
                                 .id("cmp-end")
                                 .p_0p5()
-                                .rounded(theme::RADIUS_SM)
+                                .rounded(theme::corner_small())
                                 .cursor_pointer()
                                 .hover(|s| s.bg(p.hover).text_color(p.text))
                                 .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Karşılaştırmayı bitir")).build(w, cx))
@@ -6883,7 +6890,7 @@ impl Workspace {
                                 .px_2()
                                 .gap_1()
                                 .items_center()
-                                .rounded(theme::RADIUS_SM)
+                                .rounded(theme::corner_small())
                                 .hover(|s| s.bg(p.hover).text_color(p.text))
                                 .active(|s| s.bg(p.pressed))
                         };
@@ -6923,7 +6930,7 @@ impl Workspace {
                             .px_2()
                             .gap_1()
                             .items_center()
-                            .rounded(theme::RADIUS_SM)
+                            .rounded(theme::corner_small())
                             .text_color(p.accent)
                             .hover(|s| s.bg(p.hover))
                             .child(Icon::new(L::RefreshCw).size(px(12.)))
@@ -6941,7 +6948,7 @@ impl Workspace {
                             .px_2()
                             .gap_1()
                             .items_center()
-                            .rounded(theme::RADIUS_SM)
+                            .rounded(theme::corner_small())
                             .text_color(p.accent)
                             .hover(|s| s.bg(p.hover))
                             .child(Icon::new(L::ArrowDownToLine).size(px(12.)))
@@ -8041,8 +8048,8 @@ impl Render for Workspace {
             window.set_rem_size(px(rem));
         }
         let prefs = cx.global::<crate::settings::Settings>();
-        if self.sidebar_width_explorer_mode != prefs.windows_file_explorer_theme {
-            self.sidebar_width_explorer_mode = prefs.windows_file_explorer_theme;
+        if self.sidebar_width_explorer_mode != prefs.explorer_look() {
+            self.sidebar_width_explorer_mode = prefs.explorer_look();
             self.sidebar_w = if self.sidebar_width_explorer_mode {
                 prefs.sidebar_width_for_explorer_look()
             } else {
@@ -8078,8 +8085,9 @@ impl Render for Workspace {
             prefs.show_toolbar,
             prefs.show_statusbar,
         );
-        let windows_theme = prefs.windows_file_explorer_theme;
-        let compact = prefs.compact_window;
+        let windows_theme = prefs.explorer_look();
+        let classic = prefs.windows10_classic;
+        let compact = prefs.compact_window || classic;
         // Home and Settings have nothing to count: no empty strip at the bottom
         // where a running operation's progress is shown; a strip brings the status bar up on Home and Settings too
         let surface = crate::transfer_view::surface(cx.global::<crate::settings::Settings>().transfer_progress, show_statusbar, self.picker.is_some());
@@ -8100,7 +8108,7 @@ impl Render for Workspace {
         // (and it asks for no glass, Acrylic or tinted Mica of its own: the palette paints it; so does the pure black theme, whose
         // black must not let anything through)
         let black = crate::settings::theme_override() == crate::settings::ThemePref::Black;
-        let backdrop = if picker_matte || black { BackdropPref::Solid } else { backdrop };
+        let backdrop = if picker_matte || black || classic { BackdropPref::Solid } else { backdrop };
         if self.applied_backdrop != Some(backdrop) {
             let was_glass = self.applied_backdrop == Some(BackdropPref::Glass);
             self.applied_backdrop = Some(backdrop);
@@ -8112,7 +8120,7 @@ impl Render for Workspace {
                 BackdropPref::MicaAlt => WindowBackgroundAppearance::MicaAltBackdrop,
                 BackdropPref::Acrylic => WindowBackgroundAppearance::Blurred,
                 // with "ClearType text" an opaque window, which is what lets GPUI draw ClearType text (from the next time it opens)
-                BackdropPref::Solid if crate::settings::solid_cleartype() => WindowBackgroundAppearance::Opaque,
+                BackdropPref::Solid if classic || crate::settings::solid_cleartype() => WindowBackgroundAppearance::Opaque,
                 // opaque surface painted by the palette; keep Mica under it so a switch back is instant
                 BackdropPref::Solid => WindowBackgroundAppearance::MicaBackdrop,
                 // The glass is a second DirectComposition target behind the scene, so the scene must become see-through, but only once the
@@ -8120,7 +8128,7 @@ impl Render for Workspace {
                 BackdropPref::Glass => WindowBackgroundAppearance::MicaBackdrop,
             }));
             // (a main window keeps the system's corners whatever the material: Acrylic asks for a popup's small ones, issue 385)
-            rf_win::window::set_system_corners(crate::look::window::hwnd_of(window));
+            rf_win::window::set_classic_corners(crate::look::window::hwnd_of(window), classic);
             if backdrop == BackdropPref::Glass {
                 self.start_glass(p.dark, window, cx);
             }
@@ -8132,12 +8140,12 @@ impl Render for Workspace {
         }
         // background color tint and picture (under everything)
         let mut backdrop_layers: Vec<AnyElement> = Vec::new();
-        if let Some(c) = tint {
+        if let Some(c) = tint.filter(|_| !classic) {
             let mut h: Hsla = rgb(c).into();
             h.a = if p.dark { 0.22 } else { 0.16 };
             backdrop_layers.push(div().absolute().inset_0().bg(h).into_any_element());
         }
-        if let Some(path) = bg_image {
+        if let Some(path) = bg_image.filter(|_| !classic) {
             backdrop_layers.push(
                 img(path)
                     .absolute()
@@ -8148,9 +8156,10 @@ impl Render for Workspace {
                     .into_any_element(),
             );
         }
-        let frame_key = (p.dark, window.appearance());
+        let frame_key = (p.dark, window.appearance(), classic);
         if self.frame_dark != Some(frame_key) {
             self.frame_dark = Some(frame_key);
+            rf_win::window::set_classic_corners(crate::look::window::hwnd_of(window), classic);
             self.rail_peek_bg = None;
             use raw_window_handle::{HasWindowHandle, RawWindowHandle};
             if let Ok(h) = window.window_handle() {
@@ -8180,11 +8189,12 @@ impl Render for Workspace {
         // (over the Recycle Bin it carries the bin's own commands: the page had a bar of its own and still jumped, as 229 did)
         let on_home = {
             let s = cx.global::<crate::settings::Settings>();
-            if s.windows_file_explorer_theme { s.commandbar_on_home_explorer_look } else { s.commandbar_on_home }
+            if s.explorer_look() { s.commandbar_on_home_explorer_look } else { s.commandbar_on_home }
         };
         let show_commandbar = matches!(self.active_tab().read(cx).location(), Location::Path(_) | Location::Search { .. } | Location::Library { .. } | Location::Tag(_) | Location::Shell { .. } | Location::RecycleBin)
             || (on_home && matches!(self.active_tab().read(cx).location(), Location::Home));
-        let commandbar = (show_commandbar && show_toolbar).then(|| self.render_commandbar(&p, window, cx).into_any_element());
+        let commandbar = (show_commandbar && show_toolbar && !classic).then(|| self.render_commandbar(&p, window, cx).into_any_element());
+        let ribbon = (classic && show_toolbar && self.picker.is_none()).then(|| self.render_classic_ribbon(&p, cx));
         // (Settings › "The command bar over the list only" keeps it over the list in the Windows look too, clear of the sidebar)
         let over_list = cx.global::<crate::settings::Settings>().commandbar_over_list;
         let (top_commandbar, content_commandbar) = if windows_theme && !over_list { (commandbar, None) } else { (None, commandbar) };
@@ -8274,7 +8284,7 @@ impl Render for Workspace {
                 .bg(rail_peek_bg_color(glass_on, self.rail_peek_bg.filter(|c| rail_peek_color_matches(*c, p.dark)), p.content_bg))
                 .border_r_1()
                 .border_color(p.border)
-                .rounded_r(theme::RADIUS)
+                .rounded_r(theme::corner())
                 .shadow_lg()
                 // the content under it gets no hover, drag or press while it is out (Discord, 2026-11-30: a folder's details card,
                 // the splitter's cursor and a marquee showed through it)
@@ -8318,7 +8328,7 @@ impl Render for Workspace {
                     .id(id)
                     .px_2()
                     .py_0p5()
-                    .rounded(theme::RADIUS_SM)
+                    .rounded(theme::corner_small())
                     .cursor_pointer()
                     .when(star, |d| d.text_color(p.accent))
                     .hover(|s| s.bg(p.hover))
@@ -8365,7 +8375,7 @@ impl Render for Workspace {
                     .px_2()
                     .py_0p5()
                     .flex_shrink_0()
-                    .rounded(theme::RADIUS_SM)
+                    .rounded(theme::corner_small())
                     .cursor_pointer()
                     .when(kind == 0, |d| d.text_color(p.accent))
                     .hover(|s| s.bg(p.hover))
@@ -8618,7 +8628,7 @@ impl Render for Workspace {
                         .w(relative(0.8))
                         .h(relative(0.82))
                         .p_4()
-                        .rounded(theme::RADIUS)
+                        .rounded(theme::corner())
                         .bg(p.card_bg)
                         .border_1()
                         .border_color(p.border)
@@ -8808,6 +8818,11 @@ impl Render for Workspace {
                     open_in_ide(dir, ide);
                 }
             }))
+            .on_action(cx.listener(|_, _: &ToggleClassicRibbon, _, cx| {
+                if crate::settings::windows10_classic() {
+                    crate::settings::update(cx, |s| s.classic_ribbon_collapsed = !s.classic_ribbon_collapsed);
+                }
+            }))
             .on_action(cx.listener(|_, _: &ToggleToolbar, _, cx| {
                 let v = !cx.global::<crate::settings::Settings>().show_toolbar;
                 crate::settings::update(cx, |s| s.show_toolbar = v);
@@ -8882,6 +8897,7 @@ impl Render for Workspace {
             .relative()
             .children(backdrop_layers)
             .child(titlebar)
+            .children(ribbon)
             .child(toolbar)
             .children(bookmarks_bar)
             .children(top_commandbar)
@@ -8892,7 +8908,7 @@ impl Render for Workspace {
                     .on_drag_move(cx.listener(|this, e: &DragMoveEvent<ResizePreview>, _, cx| {
                         let s = cx.global::<crate::settings::Settings>();
                         // (the content card's right margin and border: none in the Explorer look, none at the right when compact)
-                        let margin = if s.windows_file_explorer_theme || s.compact_window { 0. } else { 9. };
+                        let margin = if s.explorer_look() || s.compact_window { 0. } else { 9. };
                         let w = f32::from(e.bounds.right() - e.event.position.x) - margin;
                         this.set_pane_width(false, w, cx);
                     }))
@@ -8944,9 +8960,9 @@ impl Render for Workspace {
                             .flex_col()
                             // (compact: no margin and no round corners at the right and the bottom, only the edges that face the
                             // sidebar and the bars)
-                            .when(!windows_theme && !compact, |d| d.mr_2().rounded(theme::RADIUS).border_1().border_color(p.border))
+                            .when(!windows_theme && !compact, |d| d.mr_2().rounded(theme::corner()).border_1().border_color(p.border))
                             .when(left_inset > 0., |d| d.ml_2())
-                            .when(!windows_theme && compact, |d| d.rounded_tl(theme::RADIUS).border_l_1().border_t_1().border_color(p.border))
+                            .when(!windows_theme && compact, |d| d.rounded_tl(theme::corner()).border_l_1().border_t_1().border_color(p.border))
                             .children(content_commandbar)
                             .children(filter_strip)
                             // (in the Open / Save dialog, a click in the list is the user's own pick: PickSession::touched)

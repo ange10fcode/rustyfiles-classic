@@ -2644,6 +2644,14 @@ fn hyperglass_card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
 
 fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     let mut v: Vec<(AppearanceGroup, AnyElement)> = vec![
+        (ag(AppearanceGroup::Theme), card(p, L::AppWindow, t!("Interface layout"),
+            Some(t!("Switch layouts immediately. Original appearance preferences are kept.").into()),
+            dropdown("interface-layout", p, s.windows10_classic,
+                vec![(false, t!("Original RustyFiles").into()), (true, t!("Windows 10 Classic").into())],
+                |s, v| s.windows10_classic = v))),
+        (ag(AppearanceGroup::Tabs), card(p, L::AppWindow, t!("Hide tabs with one tab in Classic"),
+            None, sw("classic-hide-single-tab", p, s.classic_hide_single_tab, |s, v| s.classic_hide_single_tab = v))),
+
         (ag(AppearanceGroup::Theme), card(
             p,
             L::SunMoon,
