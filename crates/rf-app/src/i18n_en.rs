@@ -1,6 +1,7 @@
 //! English translations: (Turkish source string, English). Generated table; keep keys unique.
 
 pub const EN: &[(&str, &str)] = &[
+    ("Network device", "Network device"),
     ("Manage tags…", "Manage tags…"),
     ("Hide Tags section", "Hide Tags section"),
     ("Color", "Color"),

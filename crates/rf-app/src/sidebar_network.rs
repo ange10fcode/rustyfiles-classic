@@ -184,7 +184,7 @@ impl Workspace {
     fn network_row(&self, item: ShellChild, depth: usize, expandable: bool, expanded: bool, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let active = location(&item).is_some_and(|loc| self.active_tab().read(cx).location() == &loc);
         let (click_item, menu_item, toggle_item) = (item.clone(), item.clone(), item.clone());
-        let label = item.name.clone();
+        let label = if item.name.trim().is_empty() { t!("Network device").to_string() } else { item.name.clone() };
         let classic = cx.global::<crate::settings::Settings>().explorer_look();
         let icon = self.images.update(cx, |images, cx| images.shell_icon_ui(&item.parsing, 16, cx));
         h_flex().id(SharedString::from(format!("sb-network-{}", key(&item.parsing))))
