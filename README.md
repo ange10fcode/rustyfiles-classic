@@ -1,3 +1,43 @@
+# RustyFiles Classic — unofficial modification
+
+This fork adds an optional Windows 10 Explorer-inspired interface and Windows-key search to
+[RustyFiles by Özer Güzel (gelenmedya)](https://github.com/gelenmedya/rustyfiles).
+It keeps RustyFiles' native Rust/GPUI interface and existing file and search engines.
+It is independently maintained, not an official RustyFiles or Microsoft release.
+The upstream MIT license and copyright are retained.
+
+**[Download the Classic x64 preview](https://github.com/ange10fcode/rustyfiles-classic/releases/tag/classic-preview-2026.12.10)** ·
+[Setup, startup and rollback](docs/classic-release.md) ·
+[Features and unsupported commands](docs/windows10-classic.md)
+
+- Switch between Original RustyFiles and Windows 10 Classic in Settings → Appearance.
+- Classic includes light/dark palettes, square controls, compact tabs, a File/Home/Share/View
+  ribbon, editable breadcrumbs and a separate search field.
+- Enable Settings → Search → Windows key opens RustyFiles search for the Classic search panel.
+  Apps, indexed files and the existing web providers use the existing HyperSearch engine.
+- The existing default-file-manager setting routes folders and Win+E to RustyFiles.
+- The existing Start with Windows and background-mode settings keep search ready after sign-in.
+  These integrations are optional; the download does not register them automatically.
+
+The preview is an **unsigned Windows x64 build**, tested locally on one PC. Windows 10-style
+appearance does not change upstream's OS requirements. ARM64 and other PCs are untested.
+Some ribbon commands remain visibly disabled; see the command matrix. This is a search launcher,
+not a complete Windows Start menu replacement. Native desktop, taskbar and Windows Search remain.
+
+The executable was built from `1b083d36462862f7bb1907b927234735b994645c`, based on upstream
+`d449dea913b25a76f21ee59e2865896d0774747e`. Later commits document distribution only.
+App tests: **1,561 passed, 12 ignored**. App-only Clippy and release compilation passed.
+Earlier unchanged-backend runs: rf-core 536 passed/1 ignored; rf-win 2,667 passed/48 ignored.
+Win+E and Windows-key → Notepad were confirmed manually on the actual PC. A sign-in task was
+run successfully without restarting Windows; a full reboot test has not been performed.
+The release notes include scan results, known limitations and checksums.
+
+## Original upstream documentation
+
+The material below describes upstream RustyFiles. Its official download links, signatures,
+VirusTotal reports and performance claims refer to upstream releases, **not this modification**.
+Use the Classic download above for this build.
+
 <p align="center">
   <b>English</b> ·
   <a href="README.zh-CN.md">简体中文</a> ·
