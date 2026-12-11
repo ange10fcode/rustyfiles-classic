@@ -81,6 +81,9 @@ The automation tool dismissed separate popup menus when attempting input, so pop
 execution and the mapping dialog were not fully automated. These limits are distinct from
 the passing persistence, deletion/file-preservation, and UNC/mapping-target fixtures.
 
-The distributed binaries were rebuilt from clean code commit `4c2c968d`; subsequent source
-commits update documentation only. The final executable SHA-256 is
-`0dfdeb336ccfe3fc4cb992e922d6e1f2ef357ec970e05a72f46ae4341fee0618`.
+The initial sidebar verification used code commit `4c2c968d`. Live deployment then found a
+Windows provider returning an empty device name; `6084afdc` adds a display-only **Network device**
+fallback for that case. This follow-up passed compilation and is rebuilt for the release.
+Exact binary source revisions, scan results and SHA-256 checksums are in the release notes.
+Full app tests above preceded this display-only fallback; the final build receives compilation
+and live smoke checks without claiming another full test run.
