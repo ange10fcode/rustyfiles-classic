@@ -3,6 +3,10 @@
 
 #[path = "classic_ui.rs"]
 mod classic_ui;
+#[path = "sidebar_custom.rs"]
+mod sidebar_custom;
+#[path = "sidebar_network.rs"]
+mod sidebar_network;
 use crate::t;
 use std::path::{Path, PathBuf};
 
@@ -271,6 +275,7 @@ pub struct Workspace {
     side_tree: sidebar_tree::Holder,
     /// The libraries opened in the sidebar to their folders (Discussion 710), by their `.library-ms` file.
     open_libraries: std::collections::HashSet<PathBuf>,
+    network_tree: sidebar_network::State,
     /// This window answers another app's Open/Save dialog (see `picker`).
     picker: Option<std::rc::Rc<crate::picker::PickSession>>,
     /// Counts the dialog's size changes: only the last one is kept (`set_picker`).
@@ -1454,6 +1459,7 @@ impl Workspace {
             bookmarks_fit: None,
             side_tree: Default::default(),
             open_libraries: Default::default(),
+            network_tree: Default::default(),
             picker: None,
             picker_size_gen: 0,
             viewport_w: 1300.,
@@ -5942,6 +5948,12 @@ impl Workspace {
                     }),
                 )
             })
+            .when_some(if let Location::Tag(id) = target3 { Some(id) } else { None }, |d, id| {
+                d.on_mouse_down(MouseButton::Right, cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.sidebar_tag_menu(Some(id), window, cx);
+                }))
+            })
             .when(matches!(target3, Location::RecycleBin), |d| {
                 d.on_mouse_down(
                     MouseButton::Right,
@@ -6517,9 +6529,7 @@ impl Workspace {
         if shown("network") && !folded("network") {
             // Windows' Network folder first: the computers on the network, each opening to its shares (issue 468: "I don't see
             // Network like in Explorer. I see only network mapped drives")
-            let net = Location::Shell { parsing: rf_win::shellfolder::NETWORK.to_string(), name: t!("Ağ").to_string() };
-            let active = cur == net;
-            col = col.child(self.sidebar_item("sb-net-all".into(), L::Network, p.text_secondary, t!("Ağ").to_string(), net, active, false, None, p, cx, &["network-workgroup", "network-server", "folder-remote"]));
+            col = col.child(self.render_network_sidebar(p, rail, cx));
             for (i, (name, target)) in network.into_iter().enumerate() {
                 let loc = Location::Path(target);
                 let active = cur == loc;
@@ -6531,7 +6541,7 @@ impl Workspace {
         // at the top of the sidebar for the first 90 ms of a cold start and then jumped down (seen frame by frame:
         // a red and blue flash when a folder is opened with the app closed). They wait for the places.
         let tag_defs = if shown("tags") && places_loaded { cx.global::<crate::tags::Tags>().0.defs.clone() } else { Vec::new() };
-        if !tag_defs.is_empty() {
+        if shown("tags") && places_loaded {
             col = col.child(self.sidebar_fold(header(t!("Etiketler")), t!("Etiketler"), "tags", folded("tags"), rail, p, cx));
         }
         let tag_defs = if folded("tags") { Vec::new() } else { tag_defs };
@@ -6752,6 +6762,13 @@ impl Workspace {
                     .justify_between()
                     .gap_1()
                     .group_hover(group, move |s| s.text_color(hover_text))
+                    .when(key == "tags", |d| d.child(
+                        div().id("sb-new-tag").role(Role::Button).aria_label(t!("Yeni etiket")).size(px(18.)).ml_auto().flex_shrink_0()
+                            .child(Icon::new(L::Plus).size(px(12.)).text_color(p.text_secondary))
+                            .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Yeni etiket")).build(w, cx))
+                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .on_click(|_, w, cx| { cx.stop_propagation(); crate::settings_view::tag_name_dialog(None, w, cx); })
+                    ))
                     .child(Icon::new(if folded { L::ChevronRight } else { L::ChevronDown }).size(px(12.)).flex_shrink_0().text_color(p.text_tertiary)),
             )
             .on_click(cx.listener(move |this, _, window, cx| {
@@ -6762,6 +6779,10 @@ impl Workspace {
                 }
                 crate::settings::update(cx, |s| s.toggle_sidebar_section(key))
             }))
+            .when(key == "tags", |d| d.on_mouse_down(MouseButton::Right, cx.listener(|this, _, window, cx| {
+                cx.stop_propagation();
+                this.sidebar_tag_menu(None, window, cx);
+            })))
             .into_any_element()
     }
 

@@ -50,14 +50,28 @@ Turn off **Start with Windows** to remove this app's startup task and Run entry.
 Quit from the app's tray menu before removing the portable folder. Preserve `data` if you
 want to retain settings/history. Turn integrations off before moving the app to another path.
 
+## Tags and Network
+
+Right-click the Tags heading to create a tag, manage tags or hide the section. Right-click a tag
+to rename, recolor or delete it (with confirmation). **Settings → Tags → Show tags in sidebar**
+restores a hidden section without changing files or assignments. The heading's **+** also adds tags.
+
+Expand the chevron on the Network row for Windows-discovered computers/devices and expand a
+computer for its shares. Right-click for **Connect** and the device's actual native Windows menu.
+Shares offer **Map network drive…**, using Windows' mapping/credential dialog. The Network row
+also offers Refresh and manual UNC address entry for an unlisted server. Availability depends
+on what Windows discovers; the app does not change discovery, firewall or network-profile settings.
+See [details and limitations](sidebar-tags-network.md).
+
 ## Validation and limits
 
-- The six Windows binaries were built from `1b083d36462862f7bb1907b927234735b994645c`.
-  Later changes are documentation only. The original layout remains available and new integration
+- The initial preview used `1b083d36462862f7bb1907b927234735b994645c`. The sidebar update
+  builds the matching source attached to its own release, based on upstream `aa60ac63`.
+  The original layout remains available and new integration
   settings remain off by default in source. Classic is preselected only by the portable launcher.
-- Latest release-mode rf-app library tests: 1,561 passed, 12 existing ignored, no failures.
-  This includes opt-in/persistence, ownership arbitration and popup monitor geometry fixtures.
-  Earlier unchanged-backend results: rf-core 536 passed/1 ignored and rf-win 2,667 passed/48 ignored.
+- Sidebar update release-mode rf-app library tests: 1,569 passed, 12 existing ignored, no failures.
+  This includes opt-in/persistence, ownership arbitration, popup geometry and the sidebar fixtures.
+  Initial-preview backend results are historical and not a full test run of the newer upstream base.
 - Release build and app-only Clippy (`--no-deps`) passed; Clippy reports existing warnings.
   Broader Clippy still has four pre-existing rf-dialog raw-pointer lints, reproduced upstream.
 - The Classic and Original file windows were exercised with isolated profiles, including a

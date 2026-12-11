@@ -1,6 +1,20 @@
 //! English translations: (Turkish source string, English). Generated table; keep keys unique.
 
 pub const EN: &[(&str, &str)] = &[
+    ("Manage tags…", "Manage tags…"),
+    ("Hide Tags section", "Hide Tags section"),
+    ("Color", "Color"),
+    ("Show tags in sidebar", "Show tags in sidebar"),
+    ("Hide the entire Tags section without deleting tags or changing files.", "Hide the entire Tags section without deleting tags or changing files."),
+    ("Expand network devices", "Expand network devices"),
+    ("List Windows-discovered computers and devices under Network. Discovery starts when this list is expanded.", "List Windows-discovered computers and devices under Network. Discovery starts when this list is expanded."),
+    ("Connect to network address…", "Connect to network address…"),
+    ("Enter a network computer or share, for example \\\\server or \\\\server\\share.", "Enter a network computer or share, for example \\\\server or \\\\server\\share."),
+    ("Enter a valid UNC network address.", "Enter a valid UNC network address."),
+    ("Network action failed", "Network action failed"),
+    ("Looking for network devices…", "Looking for network devices…"),
+    ("Network discovery failed. Right-click Network to refresh.", "Network discovery failed. Right-click Network to refresh."),
+    ("No devices found. Right-click Network to connect by address or refresh.", "No devices found. Right-click Network to connect by address or refresh."),
     ("Search", "Search"),
     ("Type to search apps, files and the web", "Type to search apps, files and the web"),
     ("Windows key opens RustyFiles search", "Windows key opens RustyFiles search"),

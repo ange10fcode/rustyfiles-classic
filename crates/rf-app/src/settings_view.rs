@@ -3211,6 +3211,8 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     let on = shown("tags");
                     move |_, cx| settings::update(cx, |s| show_section(s, "tags", !on))
                 })),
+                sub(&pp, t!("Expand network devices"), Some(t!("List Windows-discovered computers and devices under Network. Discovery starts when this list is expanded.")),
+                    sw("sb-network-devices", &pp, s.sidebar_network_devices, |s, v| s.sidebar_network_devices = v)),
                 // (discussion 720)
                 sub(&pp, t!("Geri Dönüşüm Kutusu"), None, switch("sb-recycle-shown", &pp, shown("recycle"), {
                     let on = shown("recycle");
@@ -4367,24 +4369,14 @@ fn tags(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
                     tag_name_dialog(Some((id, crate::i18n::td(&rename_name))), window, cx)
                 }))
                 .child(button(("tag-del", id as usize), p, t!("Sil"), move |window, cx| {
-                    crate::prompt::show(
-                        t!("Etiket silinsin mi?"),
-                        Some(t!("Etiket tüm öğelerden kaldırılır. Dosyalar silinmez.").to_string()),
-                        None,
-                        vec![
-                            crate::prompt::Button::new(t!("Sil"), crate::prompt::Kind::Danger, move |_, _, cx| {
-                                crate::tags::update(cx, |t| t.remove(id));
-                                Ok(())
-                            }),
-                            crate::prompt::Button::cancel(),
-                        ],
-                        window,
-                        cx,
-                    )
+                    tag_delete_dialog(id, window, cx)
                 })),
         );
     }
+    let shown = !cx.global::<Settings>().sidebar_hidden.iter().any(|key| key == "tags");
     vec![
+        card(p, L::Eye, t!("Show tags in sidebar"), Some(t!("Hide the entire Tags section without deleting tags or changing files.")),
+            switch("tags-sidebar", p, shown, move |_, cx| settings::update(cx, |s| show_section(s, "tags", !shown)))),
         shell(p)
             .child(card_body(
                 p,
@@ -4399,7 +4391,24 @@ fn tags(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
     ]
 }
 
-const TAG_COLORS: [(&str, u32); 8] = [
+pub(crate) fn tag_delete_dialog(id: u32, window: &mut Window, cx: &mut App) {
+    crate::prompt::show(
+        t!("Etiket silinsin mi?"),
+        Some(t!("Etiket tüm öğelerden kaldırılır. Dosyalar silinmez.").to_string()),
+        None,
+        vec![
+            crate::prompt::Button::new(t!("Sil"), crate::prompt::Kind::Danger, move |_, _, cx| {
+                crate::tags::update(cx, |t| t.remove(id));
+                Ok(())
+            }),
+            crate::prompt::Button::cancel(),
+        ],
+        window,
+        cx,
+    );
+}
+
+pub(crate) const TAG_COLORS: [(&str, u32); 8] = [
     ("Kırmızı", 0xFF453A),
     ("Turuncu", 0xFF9F0A),
     ("Sarı", 0xFFD60A),
@@ -4410,7 +4419,7 @@ const TAG_COLORS: [(&str, u32); 8] = [
     ("Gri", 0x8E8E93),
 ];
 
-fn tag_name_dialog(existing: Option<(u32, String)>, window: &mut Window, cx: &mut App) {
+pub(crate) fn tag_name_dialog(existing: Option<(u32, String)>, window: &mut Window, cx: &mut App) {
     let title = if existing.is_some() { t!("Etiketi yeniden adlandır") } else { t!("Yeni etiket") };
     let initial = existing.as_ref().map(|e| e.1.clone()).unwrap_or_default();
     crate::prompt::show(

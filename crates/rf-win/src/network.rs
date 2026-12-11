@@ -167,6 +167,17 @@ mod tests {
     }
 
     #[test]
+    fn network_addresses_and_mapping_targets_are_unc_only() {
+        assert_eq!(address(r" \\nas\share\ "), Some(PathBuf::from(r"\\nas\share")));
+        assert_eq!(address(r"\\nas"), Some(PathBuf::from(r"\\nas")));
+        assert_eq!(share_root(Path::new(r"\\nas\share\folder")), Some(r"\\nas\share".into()));
+        assert_eq!(share_root(Path::new(r"\\nas")), None);
+        for invalid in [r"C:\local", r"\\?\C:\local", r"\\.\device", r"\\nas\..\share", r"\\nas\\share", r"\\nas\share|cmd", "\\\\nas\nshare", r"https://nas"] {
+            assert_eq!(address(invalid), None, "{invalid:?}");
+        }
+    }
+
+    #[test]
     fn local_shares() {
         // localhost always answers (may legitimately be empty without user shares)
         let r = shares("localhost");
@@ -185,6 +196,37 @@ pub fn map_drive_dialog(owner: isize) {
     unsafe {
         let _ = WNetConnectionDialog(HWND(owner as *mut _), RESOURCETYPE_DISK.0);
     }
+}
+
+/// A user-entered UNC computer/share, never a local/device path or a shell command.
+pub fn address(text: &str) -> Option<PathBuf> {
+    let text = text.trim();
+    let rest = text.strip_prefix(r"\\")?;
+    if rest.starts_with(['?', '.', '\\']) || rest.contains(['/', ':', '\0', '\n', '\r', '"', '<', '>', '|', '*', '?']) { return None; }
+    let rest = rest.trim_end_matches('\\');
+    if rest.is_empty() || rest.split('\\').any(|s| s.is_empty() || s == "." || s == "..") { return None; }
+    Some(PathBuf::from(format!(r"\\{rest}")))
+}
+
+/// The first share of a UNC path, for Windows' mapping dialog (never map a computer/device root).
+pub fn share_root(path: &Path) -> Option<String> {
+    let address = address(path.to_str()?)?;
+    let text = address.to_str()?;
+    let mut parts = text.strip_prefix(r"\\")?.split('\\');
+    Some(format!(r"\\{}\{}", parts.next()?, parts.next()?))
+}
+
+/// Windows' own mapping UI, prefilled for a share when given. It owns credentials and reconnect choice.
+/// Call on the shell STA thread. Cancel is normal; no connection is made without the user's action.
+pub fn map_share_dialog(owner: isize, share: Option<&str>) -> std::io::Result<()> {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::NetworkManagement::WNet::{CONNECTDLGSTRUCTW, NETRESOURCEW, RESOURCETYPE_DISK, WNetConnectionDialog1W};
+    let mut remote = share.map(wide);
+    let mut resource = NETRESOURCEW { dwType: RESOURCETYPE_DISK, ..Default::default() };
+    if let Some(remote) = remote.as_mut() { resource.lpRemoteName = windows::core::PWSTR(remote.as_mut_ptr()); }
+    let mut dialog = CONNECTDLGSTRUCTW { cbStructure: std::mem::size_of::<CONNECTDLGSTRUCTW>() as u32, hwndOwner: HWND(owner as *mut _), lpConnRes: &mut resource, ..Default::default() };
+    let rc = unsafe { WNetConnectionDialog1W(&mut dialog) }.0;
+    if rc == 0 || rc == u32::MAX || rc == 1223 { Ok(()) } else { Err(std::io::Error::from_raw_os_error(rc as i32)) }
 }
 
 /// Windows' "Disconnect network drive" dialog.

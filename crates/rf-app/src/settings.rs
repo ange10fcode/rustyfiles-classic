@@ -1367,6 +1367,9 @@ pub struct Settings {
     /// Network (mapped) drives are listed in the sidebar's Network section instead of under Drives (off; discussion 1174). Only while
     /// the Network section is shown: hidden, they stay with the other drives.
     pub sidebar_network_drives_apart: bool,
+    /// Expand the Network row to Windows-discovered devices. Off until its chevron or Settings switch is used.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub sidebar_network_devices: bool,
     /// A "Klasörler" section in the sidebar: the folder tree (drives and the profile folder as roots). Off by default.
     pub sidebar_tree: bool,
     /// The tree opens the branch to the open folder, marks it and scrolls it into view after every navigation.
@@ -1977,6 +1980,7 @@ impl Default for Settings {
             sidebar_drive_bars: true,
             sidebar_drive_free: false,
             sidebar_network_drives_apart: false,
+            sidebar_network_devices: false,
             sidebar_tree: false,
             sidebar_tree_follow: true,
             address_commands: true,
@@ -3017,6 +3021,18 @@ show_hidden = true").unwrap();
         assert_eq!(s.sidebar_folded, ["tags"], "opened, it leaves nothing behind");
         let old: Settings = toml::from_str("sidebar_hidden = [\"network\"]").unwrap();
         assert!(old.sidebar_folded.is_empty());
+    }
+
+    #[test]
+    fn network_dropdown_and_hidden_tags_persist_without_changing_other_sections() {
+        let mut s = Settings::default();
+        assert!(!s.sidebar_network_devices);
+        assert!(!toml::to_string_pretty(&s).unwrap().contains("sidebar_network_devices"));
+        s.sidebar_network_devices = true;
+        s.sidebar_hidden.push("tags".into());
+        let back: Settings = toml::from_str(&toml::to_string_pretty(&s).unwrap()).unwrap();
+        assert!(back.sidebar_network_devices && back.sidebar_hidden.contains(&"tags".into()));
+        assert!(!back.sidebar_hidden.contains(&"network".into()));
     }
 
     #[test]
