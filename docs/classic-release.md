@@ -53,7 +53,7 @@ want to retain settings/history. Turn integrations off before moving the app to 
 ## Tags and Network
 
 Right-click the Tags heading to create a tag, manage tags or hide the section. Right-click a tag
-to rename, recolor or delete it (with confirmation). **Settings → Tags → Show tags in sidebar**
+to rename, recolor or delete it (with confirmation). **Settings → Files → Tags → Show tags in sidebar**
 restores a hidden section without changing files or assignments. The heading's **+** also adds tags.
 
 Expand the chevron on the Network row for Windows-discovered computers/devices and expand a

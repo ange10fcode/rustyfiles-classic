@@ -7,7 +7,7 @@ The **+** beside the heading also creates a custom tag, including when no tags r
 Right-click an individual tag to rename it, choose a color or delete it. Deletion asks for
 confirmation and removes that label from tagged items; it does not delete the files.
 
-**Settings → Tags → Show tags in sidebar** hides or restores the entire section without
+**Settings → Files → Tags → Show tags in sidebar** hides or restores the entire section without
 deleting any tags. The existing Appearance sidebar-section switch controls the same saved
 preference. The tag editor remains available when the sidebar section is hidden. Existing
 tags and assignments are retained, and removing all default color tags does not recreate
@@ -69,3 +69,18 @@ coalescing, successful refresh removal and failed-refresh cache retention.
 Actual release build, test counts and live-device limits are recorded in the accompanying
 GitHub release notes. An empty live Windows discovery result is not evidence that remote
 connections or mapping succeeded; fixture and live results are reported separately.
+
+The update passed 1,569 release-mode app tests (12 existing ignored), the focused UNC test,
+app-only Clippy and full release compilation. Live GUI checks created and renamed a custom
+tag, hid the sidebar section while all eight fixture tags remained saved, and opened/canceled
+the deletion confirmation. The native computer context menu visibly included Connect.
+Windows discovery returned six entries in a separate COM probe and five in the app's later
+shell enumeration; complete parity for every provider was not established. The app's list
+remained usable during discovery. No remote credentials were submitted or drives mapped.
+The automation tool dismissed separate popup menus when attempting input, so popup command
+execution and the mapping dialog were not fully automated. These limits are distinct from
+the passing persistence, deletion/file-preservation, and UNC/mapping-target fixtures.
+
+The distributed binaries were rebuilt from clean code commit `4c2c968d`; subsequent source
+commits update documentation only. The final executable SHA-256 is
+`0dfdeb336ccfe3fc4cb992e922d6e1f2ef357ec970e05a72f46ae4341fee0618`.

@@ -18,7 +18,7 @@ The upstream MIT license and copyright are retained.
 - The existing default-file-manager setting routes folders and Win+E to RustyFiles.
 - The existing Start with Windows and background-mode settings keep search ready after sign-in.
   These integrations are optional; the download does not register them automatically.
-- Right-click the Tags heading or a tag to hide, create or customize tags. Settings → Tags
+- Right-click the Tags heading or a tag to hide, create or customize tags. Settings → Files → Tags
   can restore the section without changing files or assignments.
 - Expand Network to see Windows-discovered devices and shares, with native right-click actions
   and Windows' Map network drive dialog. See [sidebar tags and network devices](docs/sidebar-tags-network.md).
