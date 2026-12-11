@@ -238,7 +238,11 @@ struct GpuiActions<'a> {
 
 impl Actions for GpuiActions<'_> {
     fn toggle_start(&mut self) -> bool {
-        let done = crate::dock::toggle_start(self.cx);
+        let done = if ROLE.get() == Some(&Role::Main) {
+            crate::quick_search::toggle_reported(self.cx)
+        } else {
+            crate::dock::toggle_start(self.cx)
+        };
         // Whether the mask key kept Windows' own Start shut cannot be seen from the hook: only from what is in front a moment later
         // (`rf_win::winkey::mask`: "whether that holds on this Windows build is the first thing the live test looks at"). One line
         // for each tap that was taken; another window's title is written only when it is Windows' Start.
@@ -410,14 +414,20 @@ fn dock_in_charge(role: Role, dock_enabled: bool, dock_answers: bool) -> bool {
 
 /// The settings file was (re)read, or the host started: brings the layer in line with the two settings. Cheap when nothing changed.
 pub fn on_settings(cx: &mut App) {
-    apply(cx, Role::Dock);
+    apply(cx, ROLE.get().copied().unwrap_or(Role::Dock));
 }
 
 /// The file manager's process: takes Win+E while rustyfiles is the default file manager and no dock runs, and looks again every few
 /// seconds (the Settings switch writes the registry, not the settings file). Not for test copies.
 pub fn watch_main(cx: &mut App) {
     apply(cx, Role::Main);
+    cx.observe_global::<Settings>(|cx| apply(cx, Role::Main)).detach();
     watch(cx, Role::Main);
+}
+
+/// One keyboard owner: the main app provides standalone search only while no dock answers.
+fn main_start_wanted(s: &Settings, dock_in_charge: bool) -> bool {
+    s.start_search_win_key && !dock_in_charge
 }
 
 /// Looks every few seconds at what the layer depends on outside the settings file (the default-file-manager registration, which the
@@ -446,11 +456,11 @@ pub fn watch(cx: &mut App, role: Role) {
 
 fn apply(cx: &mut App, role: Role) {
     let _ = ROLE.set(role);
+    let dock_enabled = dock_in_charge(role, cx.try_global::<Settings>().is_some_and(|s| s.dock_enabled), DOCK_ANSWERS.load(std::sync::atomic::Ordering::Relaxed));
     let (win, alt) = match role {
         Role::Dock => cx.try_global::<Settings>().map_or((false, false), wanted),
-        Role::Main => (false, false),
+        Role::Main => (cx.try_global::<Settings>().is_some_and(|s| main_start_wanted(s, dock_enabled)), false),
     };
-    let dock_enabled = dock_in_charge(role, cx.try_global::<Settings>().is_some_and(|s| s.dock_enabled), DOCK_ANSWERS.load(std::sync::atomic::Ordering::Relaxed));
     let win_e = win_e_wanted(role, rf_win::default_fm::is_enabled(rf_win::default_fm::CLASSES), dock_enabled);
     if !win && !alt && !win_e {
         stop_because(cx, "both settings are off");
@@ -569,7 +579,20 @@ fn on_posted(p: Posted, cx: &mut App) {
 
 #[cfg(test)]
 mod win_e_tests {
-    use super::{Role, win_e_wanted};
+    use super::{Role, main_start_wanted, win_e_wanted};
+
+    #[test]
+    fn standalone_start_search_is_opt_in_and_yields_to_a_live_dock() {
+        let mut s = super::Settings::parse_lenient_pub("theme = \"dark\"\n").unwrap();
+        assert!(!main_start_wanted(&s, false), "old settings leave Windows Start alone");
+        s.start_search_win_key = true;
+        assert!(main_start_wanted(&s, false));
+        assert!(!main_start_wanted(&s, true), "only the dock owns Start while it answers");
+        let restored = super::Settings::parse_lenient_pub(&toml::to_string(&s).unwrap()).unwrap();
+        assert!(main_start_wanted(&restored, false), "the preference survives restarting");
+        let bad = super::Settings::parse_lenient_pub("start_search_win_key = \"yes\"\n").unwrap();
+        assert!(!main_start_wanted(&bad, false), "an invalid value must not enable a hook");
+    }
 
     #[test]
     fn win_e_is_taken_by_one_process_only_and_only_for_the_default_file_manager() {

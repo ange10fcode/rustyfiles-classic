@@ -80,3 +80,34 @@ checks whitespace without rewriting existing files.
 
 The appearance is inspired by Windows 10 22H2; it does not change upstream's supported OS
 versions. Check the current upstream requirements before trying an older operating system.
+
+## Windows-key search and default folders
+
+Settings → Search → **Windows key opens RustyFiles search** is an independent, off-by-default
+option (`start_search_win_key`). A tap of the Windows key then toggles the existing HyperSearch
+apps/files/bookmarks/web search, without enabling the Dock, hiding the taskbar or changing the
+Windows shell. Its Classic presentation is a square, opaque panel at the bottom-left of the
+pointer's monitor work area. Original mode keeps the original floating search presentation.
+Arrow keys select results; Enter opens; Ctrl+Enter shows a file in its folder; Escape closes.
+The web provider, local index, ranking, history and asynchronous cancellation remain shared.
+
+Keep background mode on to use it after closing file windows. This does not enable login
+startup by itself. Turn the search option off to give the Windows-key tap back to Windows.
+Other Windows-key chords retain their existing behavior, including native Win+S search.
+A running Dock takes priority over the main app so that two processes do not both own Start.
+Failed panel creation falls back to native Start, and the existing hook heartbeat fails open
+when its host stops responding. Typed keys are not recorded by the keyboard layer.
+
+This is a search launcher, not a complete replacement for Windows Start's pinned tiles, account
+or power menus, and it does not replace or disable the Windows Search service. The implementation
+reuses the project's existing [SetWindowsHookExW](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowshookexw)
+keyboard layer; its callback constraints are documented by Microsoft in
+[LowLevelKeyboardProc](https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc).
+
+Folders and Win+E use the existing **Settings → Dock and shell → Windows integration → Set as
+default file manager** switch. The isolated preview launcher deliberately sets
+`RUSTYFILES_MULTI_INSTANCE=1`, which disables the live Win+E keyboard owner. For an ordinary
+installation, use a stable executable location and normal single-instance mode. A portable
+`current` folder with a `.portable` marker and adjacent `data` folder preserves an independent
+profile without those test environment variables. No Explorer replacement, Open/Save DLL
+registration, archive default, taskbar hiding or security change is needed for folder/Win+E routing.

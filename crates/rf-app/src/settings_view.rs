@@ -1447,6 +1447,9 @@ fn quick_search_cards(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement
             sw("quick-search", p, s.quick_search, |s, v| s.quick_search = v),
         ),
         card(p, L::Keyboard, t!("Kısayol"), Some(keys_desc), pill),
+        card(p, L::Search, t!("Windows key opens RustyFiles search"),
+            Some(t!("Search apps, files and the web with the Windows key. Keep background mode on to use it with windows closed. The Dock's Start takes priority when enabled. Turn this off to restore Windows Start.")),
+            sw("start-search-win-key", p, s.start_search_win_key, |s, v| s.start_search_win_key = v)),
         card(
             p,
             L::Globe,

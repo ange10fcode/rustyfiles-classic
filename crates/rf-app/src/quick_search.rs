@@ -25,6 +25,9 @@ use crate::settings::{BackdropPref, Settings, WebSearch};
 use crate::t;
 use crate::theme::{self, Palette};
 
+#[path = "classic_search.rs"]
+mod classic_search;
+
 /// The shortcut editor records into the quick-search hotkey under this name (keymap_editor).
 pub const CAPTURE_ACTION: &str = "@quick-search";
 /// `rustyfiles.exe --quick-search` opens it too (in the running rustyfiles).
@@ -142,7 +145,7 @@ pub fn init(cx: &mut App) {
     })
     .detach();
     // the first press should not wait for "All apps" (about a second cold)
-    if cx.global::<Settings>().quick_search {
+    if cx.global::<Settings>().quick_search || cx.global::<Settings>().start_search_win_key {
         std::thread::Builder::new()
             .name("quick-search-warm".into())
             .spawn(|| {
@@ -1036,11 +1039,16 @@ fn search_background(backdrop: BackdropPref, glassy: bool, opaque: bool) -> Wind
 
 /// The hotkey: opens the window, or closes it when it is open.
 pub fn toggle(cx: &mut App) {
+    let _ = toggle_reported(cx);
+}
+
+/// The Windows-key route must return to native Start if opening our panel fails.
+pub(crate) fn toggle_reported(cx: &mut App) -> bool {
     if let Some(w) = host(cx).window {
         // (closed some other way, Alt+F4: the press opens a new one)
         if w.update(cx, |_, _, _| ()).is_ok() {
             close(cx);
-            return;
+            return true;
         }
         host(cx).window = None;
     }
@@ -1054,8 +1062,10 @@ pub fn toggle(cx: &mut App) {
     };
     // centered on the screen under the pointer, in its upper part (where the eyes are)
     let work = rf_win::look::win::work_area_at_cursor();
-    let origin = point(px(work[0] + (work[2] - WIDTH) / 2.), px(work[1] + work[3] * 0.22));
-    let max_h = (work[3] * 0.78 - 24.).max(200.);
+    let classic = crate::settings::windows10_classic();
+    let bounds = classic_search::classic_geometry(work);
+    let origin = if classic { point(px(bounds[0]), px(bounds[1])) } else { point(px(work[0] + (work[2] - WIDTH) / 2.), px(work[1] + work[3] * 0.22)) };
+    let max_h = if classic { bounds[3] } else { (work[3] * 0.78 - 24.).max(200.) };
     let display_id = cx
         .displays()
         .into_iter()
@@ -1070,9 +1080,9 @@ pub fn toggle(cx: &mut App) {
     let backdrop = cx.try_global::<Settings>().map_or(BackdropPref::Mica, Settings::backdrop_in_use);
     let black = theme::black_popups();
     let glassy = backdrop == BackdropPref::Glass && crate::settings::glass_available() && !black;
-    let opaque = black || theme::cleartype_solid();
+    let opaque = classic || black || theme::cleartype_solid();
     let opts = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::new(origin, size(px(WIDTH), px(64.))))),
+        window_bounds: Some(WindowBounds::Windowed(Bounds::new(origin, if classic { size(px(bounds[2]), px(bounds[3])) } else { size(px(WIDTH), px(64.)) }))),
         display_id,
         titlebar: None,
         focus: !test,
@@ -1088,7 +1098,10 @@ pub fn toggle(cx: &mut App) {
     match cx.open_window(opts, move |window, cx| {
         let hwnd = crate::look::window::hwnd_of(window);
         rf_win::window::set_dark_mode(hwnd, Palette::for_window(window).dark);
-        if opaque {
+        if classic {
+            window.set_window_title(&format!("{} - rustyfiles", t!("Search")));
+            rf_win::window::set_classic_corners(hwnd, true);
+        } else if opaque {
             rf_win::window::set_rounded_no_border(hwnd);
             if black {
                 // black on black needs an edge: the palette's border (white at 14%) over black
@@ -1102,8 +1115,8 @@ pub fn toggle(cx: &mut App) {
         }
         cx.new(|cx| QuickSearch::new(images, max_h, glassy, window, cx))
     }) {
-        Ok(w) => host(cx).window = Some(w),
-        Err(e) => log::warn!("quick search window: {e:#}"),
+        Ok(w) => { host(cx).window = Some(w); true },
+        Err(e) => { log::warn!("quick search window: {e:#}"); false },
     }
 }
 
@@ -1541,7 +1554,7 @@ impl Render for QuickSearch {
                                 div()
                                     .id("qs-forget-all")
                                     .px_1()
-                                    .rounded(theme::RADIUS_SM)
+                                    .rounded(theme::corner_small())
                                     .cursor_pointer()
                                     .hover(|s| s.bg(p.hover).text_color(p.text))
                                     .child(t!("Temizle"))
@@ -1582,7 +1595,7 @@ impl Render for QuickSearch {
                     .px_2()
                     .gap_3()
                     .items_center()
-                    .rounded(theme::RADIUS_SM)
+                    .rounded(theme::corner_small())
                     .when(sel, |d| d.bg(p.selection).child(theme::selection_pill(&p)))
                     .when(!sel, |d| d.hover(|s| s.bg(p.hover)))
                     .child(icon)
@@ -1601,7 +1614,7 @@ impl Render for QuickSearch {
                                 .id(("qs-forget", ix))
                                 .flex_shrink_0()
                                 .p_1()
-                                .rounded(theme::RADIUS_SM)
+                                .rounded(theme::corner_small())
                                 .when(!sel, |d| d.opacity(0.).group_hover("qs-row", |s| s.opacity(1.)))
                                 .hover(|s| s.bg(p.hover))
                                 .child(Icon::new(L::X).size(px(12.)).text_color(p.text_secondary))
@@ -1660,7 +1673,7 @@ impl Render for QuickSearch {
             tint.a = 1.;
         }
         let fill = self.glass.as_ref().map_or(tint, |g| crate::glass_watch::panel_fill(p.dark, g.fallback()));
-        v_flex()
+        let root = v_flex()
             .size_full()
             .bg(fill)
             .text_color(p.text)
@@ -1698,8 +1711,11 @@ impl Render for QuickSearch {
                     }
                     _ => {}
                 }
-            }))
-            .child(
+            }));
+        if crate::settings::windows10_classic() {
+            return self.render_classic_search(root, list, &p);
+        }
+        root.child(
                 div().relative().w_full().child(
                     v_flex()
                         .w_full()
@@ -1772,6 +1788,7 @@ impl Render for QuickSearch {
                     .inset_0()
                 }),
             )
+            .into_any_element()
     }
 }
 

@@ -1450,6 +1450,9 @@ pub struct Settings {
     // ---- Quick search (quick_search.rs)
     /// A global shortcut opens the quick search: apps, files, bookmarks, the web.
     pub quick_search: bool,
+    /// A Windows-key tap opens HyperSearch without enabling the dock or replacing the shell.
+    #[serde(default)]
+    pub start_search_win_key: bool,
     /// Its shortcut, in GPUI's syntax ("alt-space").
     pub quick_search_keys: String,
     pub web_search: WebSearch,
@@ -2001,6 +2004,7 @@ impl Default for Settings {
             directlook_enabled: true,
             quick_search: true,
             quick_search_keys: "alt-space".into(),
+            start_search_win_key: false,
             web_search: WebSearch::Google,
             quick_search_bookmarks: true,
             quick_search_recent: true,

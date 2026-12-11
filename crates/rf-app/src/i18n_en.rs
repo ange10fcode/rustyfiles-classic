@@ -1,6 +1,10 @@
 //! English translations: (Turkish source string, English). Generated table; keep keys unique.
 
 pub const EN: &[(&str, &str)] = &[
+    ("Search", "Search"),
+    ("Type to search apps, files and the web", "Type to search apps, files and the web"),
+    ("Windows key opens RustyFiles search", "Windows key opens RustyFiles search"),
+    ("Search apps, files and the web with the Windows key. Keep background mode on to use it with windows closed. The Dock's Start takes priority when enabled. Turn this off to restore Windows Start.", "Search apps, files and the web with the Windows key. Keep background mode on to use it with windows closed. The Dock's Start takes priority when enabled. Turn this off to restore Windows Start."),
     ("File", "File"),
     ("Home", "Home"),
     ("Share", "Share"),
